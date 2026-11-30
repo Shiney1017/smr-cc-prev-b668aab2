@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>SMR ceramic estimator fix · staged preview</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#05070d;color:#F5F7FB}
+.n{max-width:1100px;margin:24px auto 0;padding:0 16px}
+.n p{background:#FCD34D;color:#111;padding:8px 12px;border-radius:8px}
+.n a{color:#1575D4}
+</style>
+</head>
+<body>
+<div class="n">
+<p>STAGED PREVIEW, not live. This estimator is not on smrdetailing.com until Danielle gives a separate GO. Built Nov 30, 2026.</p>
+<p><a href="./">Back to the 9 ceramic page previews</a></p>
+</div>
+<style>
+#smr-cc-est{--bg:#0b1220;--card:#111a2e;--ink:#F5F7FB;--mute:#CBD5E1;--soft:#94A3B8;--acc:#75C9FF;--btn:#1575D4;--gold:#FCD34D;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif;padding:24px 16px 32px;border-radius:22px;max-width:1100px;margin:24px auto}
+#smr-cc-est *{box-sizing:border-box}
+#smr-cc-est h2{font-size:clamp(21px,3vw,28px);line-height:1.2;margin:0 0 12px;color:var(--ink)}
+#smr-cc-est h3{font-size:19px;margin:10px 0 6px;color:var(--ink)}
+#smr-cc-est p,#smr-cc-est li{color:var(--mute)}
+#smr-cc-est a{color:var(--acc)}
+#smr-cc-est .card{background:var(--card);border:1px solid rgba(117,201,255,.25);border-radius:16px;padding:16px 18px}
+#smr-cc-est .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#smr-cc-est .chips button{font:inherit;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:#0b1220;color:var(--ink);cursor:pointer}
+#smr-cc-est .chips button[aria-pressed=true]{background:var(--btn);border-color:var(--btn);color:#fff}
+#smr-cc-est select{width:100%;font:inherit;padding:11px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#0b1220;color:var(--ink);min-height:44px}
+#smr-cc-est .price{font-size:2rem;font-weight:800;color:var(--gold);margin:8px 0 4px}
+#smr-cc-est .fine{font-size:13px;color:var(--soft);margin:8px 0 0}
+#smr-cc-est .btns{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 0}
+#smr-cc-est .btns a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:220px;padding:12px 22px;border-radius:999px;font-weight:700;text-decoration:none;background:var(--btn);color:#fff!important}
+@media (max-width:767px){#smr-cc-est{margin:12px;border-radius:18px}#smr-cc-est .btns a{width:100%}}
+</style>
+<section id="smr-cc-est" data-staged="nov30-ceramic-domination/estimator-fix" aria-label="Ceramic price estimator">
+<h2>Ceramic price estimator</h2>
+<div class="card">
+<div class="chips" role="group" aria-label="Vehicle size">
+<button type="button" id="smr-est-size-coupe" onclick="smrEstSelectSize('coupe')" aria-pressed="true">Coupe</button>
+<button type="button" id="smr-est-size-sedan" onclick="smrEstSelectSize('sedan')" aria-pressed="false">Sedan</button>
+<button type="button" id="smr-est-size-mini_suv" onclick="smrEstSelectSize('mini_suv')" aria-pressed="false">Mini SUV / crossover</button>
+<button type="button" id="smr-est-size-large_suv" onclick="smrEstSelectSize('large_suv')" aria-pressed="false">Large SUV / truck</button>
+</div>
+<label class="fine" for="smr-est-pkg" style="display:block;margin:0 0 6px">Package</label>
+<select id="smr-est-pkg" onchange="smrEstUpdate()" aria-label="Package">
+<option value="oneStep">1-Step paint correction only</option>
+<option value="silver5" selected>System X Silver 5-Year</option>
+<option value="gold10">System X Gold 10-Year</option>
+<option value="platinum">System X Platinum</option>
+</select>
+<h3 id="smr-est-title"></h3>
+<p id="smr-est-sub"></p>
+<div id="smr-est-price" class="price"></div>
+<p id="smr-est-note" class="fine"></p>
+<div class="btns"><a id="smr-est-sms" href="sms:+17576899821">Text 3 photos to 757-689-9821</a></div>
+<p class="fine">Prices subject to change based on condition; final price confirmed at inspection. This is the posted price from our price list, not a final quote. A written quote needs 3 close-up daylight paint photos.</p>
+</div>
+</section>
+<script>
+(function () {
+  var SMR_EST_RATES = {
+    coupe:    { label: "Coupe",                 silver5: 1400, gold10: 1800, platinum: 2800 },
+    sedan:    { label: "Sedan",                 silver5: 1500, gold10: 1950, platinum: 3000 },
+    mini_suv: { label: "Mini SUV / crossover",  silver5: 1650, gold10: 2150, platinum: 3200 },
+    large_suv:{ label: "Large SUV / truck",     silver5: 1850, gold10: 2400, platinum: 3400 }
+  };
+  /* 1-step is published on /pricing and llms.txt only as a range, $450–$600 by vehicle size.
+     The old estimator invented a per-size split that put large SUVs above the published range.
+     Do not invent a per-size split. */
+  var SMR_EST_ONE_STEP_DISPLAY = "$450–$600";
+  var SMR_EST_META = {
+    oneStep:  { title: "1-Step paint correction", sub: "Machine polish, priced $450–$600 by vehicle size on our price list." },
+    silver5:  { title: "System X Silver 5-Year", sub: "Premium exterior detail, 1-step polish and professional ceramic coating." },
+    gold10:   { title: "System X Gold 10-Year", sub: "Premium exterior detail, 1-step polish and longer-lasting System X ceramic coating." },
+    platinum: { title: "System X Platinum", sub: "3-step paint correction, two layers of System X ceramic coating, plus glass and wheel ceramic coating." }
+  };
+  var smrEstSize = "coupe";
+  function smrEstSelectSize(s) {
+    smrEstSize = s;
+    ["coupe", "sedan", "mini_suv", "large_suv"].forEach(function (k) {
+      var btn = document.getElementById("smr-est-size-" + k);
+      if (btn) btn.setAttribute("aria-pressed", k === s ? "true" : "false");
+    });
+    smrEstUpdate();
+  }
+  window.smrEstSelectSize = smrEstSelectSize;
+  function smrEstUpdate() {
+    var pkgEl = document.getElementById("smr-est-pkg");
+    if (!pkgEl) return;
+    var pkg = pkgEl.value;
+    var rate = SMR_EST_RATES[smrEstSize];
+    var meta = SMR_EST_META[pkg];
+    var priceLabel, smsPrice, note;
+    if (pkg === "oneStep") {
+      priceLabel = SMR_EST_ONE_STEP_DISPLAY;
+      smsPrice = "450-600 by vehicle size";
+      note = "By vehicle size. /pricing does not list a per-size 1-step amount.";
+    } else {
+      priceLabel = "$" + rate[pkg].toLocaleString("en-US");
+      smsPrice = String(rate[pkg]);
+      note = "";
+    }
+    document.getElementById("smr-est-title").textContent = meta.title;
+    document.getElementById("smr-est-sub").textContent = meta.sub;
+    document.getElementById("smr-est-price").textContent = priceLabel;
+    document.getElementById("smr-est-note").textContent = note;
+    var body = encodeURIComponent("Hi Shine My Ride 757, ceramic quote please. Year/make/model:  ZIP:  (3 photos attached). Estimator: " + rate.label + ", " + meta.title + ", posted " + priceLabel + ".");
+    document.getElementById("smr-est-sms").href = "sms:+17576899821?&body=" + body;
+  }
+  window.smrEstUpdate = smrEstUpdate;
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", smrEstUpdate);
+  else smrEstUpdate();
+})();
+</script>
+
+</body>
+</html>
